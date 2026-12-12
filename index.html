@@ -5,18 +5,90 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Running PvP</title>
   <style>
-    body {
-      font-family: sans-serif;
-      background: #111;
-      color: #fff;
-      text-align: center;
-      padding: 24px;
-    }
+    body { font-family: sans-serif; background: #111; color: #fff; text-align: center; padding: 24px; }
     h1 { color: #4ade80; }
+    button { font-size: 20px; padding: 14px 32px; border: 0; border-radius: 12px; background: #4ade80; color: #111; margin: 8px; }
+    #jarak { font-size: 48px; margin: 16px 0; }
+    #info { color: #aaa; line-height: 1.6; }
   </style>
 </head>
 <body>
   <h1>Running PvP</h1>
-  <p id="status">Kerangka jalan ✅</p>
+  <div id="jarak">0 m</div>
+  <button id="btnMulai">Mulai</button>
+  <button id="btnBerhenti">Berhenti</button>
+  <p id="status">Siap. Tekan Mulai.</p>
+  <p id="info"></p>
+
+  <script>
+    let watchId = null;
+    let titikTerakhir = null;
+    let totalMeter = 0;
+
+    const elJarak = document.getElementById("jarak");
+    const elStatus = document.getElementById("status");
+    const elInfo = document.getElementById("info");
+
+    // Rumus haversine: jarak antara dua titik koordinat, hasil dalam meter
+    function hitungJarak(a, b) {
+      const R = 6371000;
+      const rad = d => d * Math.PI / 180;
+      const dLat = rad(b.lat - a.lat);
+      const dLon = rad(b.lon - a.lon);
+      const x = Math.sin(dLat / 2) ** 2 +
+                Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
+      return 2 * R * Math.asin(Math.sqrt(x));
+    }
+
+    function onTitik(pos) {
+      const titik = {
+        lat: pos.coords.latitude,
+        lon: pos.coords.longitude,
+        akurasi: pos.coords.accuracy,
+        waktu: pos.timestamp
+      };
+      if (titikTerakhir) {
+        totalMeter += hitungJarak(titikTerakhir, titik);
+      }
+      titikTerakhir = titik;
+
+      elJarak.textContent = Math.round(totalMeter) + " m";
+      elStatus.textContent = "Merekam...";
+      elInfo.textContent =
+        "Lat: " + titik.lat.toFixed(5) + " | Lon: " + titik.lon.toFixed(5) +
+        " | Akurasi: " + Math.round(titik.akurasi) + " m";
+    }
+
+    function onError(err) {
+      elStatus.textContent = "Error GPS: " + err.message;
+    }
+
+    function mulai() {
+      if (!navigator.geolocation) {
+        elStatus.textContent = "Browser ini tidak mendukung GPS";
+        return;
+      }
+      if (watchId !== null) return;
+      totalMeter = 0;
+      titikTerakhir = null;
+      elJarak.textContent = "0 m";
+      elStatus.textContent = "Mencari sinyal GPS...";
+      watchId = navigator.geolocation.watchPosition(onTitik, onError, {
+        enableHighAccuracy: true,
+        maximumAge: 0,
+        timeout: 10000
+      });
+    }
+
+    function berhenti() {
+      if (watchId === null) return;
+      navigator.geolocation.clearWatch(watchId);
+      watchId = null;
+      elStatus.textContent = "Berhenti. Total: " + Math.round(totalMeter) + " m";
+    }
+
+    document.getElementById("btnMulai").addEventListener("click", mulai);
+    document.getElementById("btnBerhenti").addEventListener("click", berhenti);
+  </script>
 </body>
 </html>
